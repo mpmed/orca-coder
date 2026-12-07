@@ -26,6 +26,7 @@ import {
   sshForwardsPorts,
   workspaceRunsOnServer
 } from './server-port-forward-support'
+import { portUrlFromTemplate, portUrlTemplate } from './port-url-template'
 
 /** How a port's URL opens in the system browser; null when only Orca's browser on its host reaches it.
  *  `worktreeId` names the workspace a workspace port belongs to; the server's own listeners have none. */
@@ -36,6 +37,11 @@ export function portSystemBrowserOpener(
 ): (() => Promise<void>) | null {
   if (target.kind === 'local') {
     return () => openSystemHttpLink(url)
+  }
+  // A port URL template (Coder-style gateway) replaces the tunnel for every client,
+  // including the browser client, which has no local listener to forward to.
+  if (portUrlTemplate()) {
+    return () => openServerLoopbackInSystemBrowser(url, target.environmentId, worktreeId)
   }
   // A paired server's localhost reaches the system browser only through a forward of its port.
   return serverForwardsPorts(target.environmentId) &&
@@ -61,6 +67,13 @@ export async function openServerLoopbackInSystemBrowser(
     return
   }
   const { remoteHost, port } = target
+  // A browser client has no local listener to forward to. When the deployment exposes
+  // ports as URLs (a gateway such as Coder), open that URL instead of tunneling.
+  const urlTemplate = portUrlTemplate()
+  if (urlTemplate) {
+    await openSystemHttpLink(portUrlFromTemplate(urlTemplate, port))
+    return
+  }
   const state = useAppStore.getState()
   const host = selectExecutionHostDisplayLabel(state, toRuntimeExecutionHostId(environmentId))
   // A workspace on an SSH host or WSL distro the server reaches has another localhost than the server's.
