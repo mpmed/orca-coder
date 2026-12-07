@@ -40,7 +40,7 @@ export function portSystemBrowserOpener(
   }
   // A port URL template (Coder-style gateway) replaces the tunnel for every client,
   // including the browser client, which has no local listener to forward to.
-  if (portUrlTemplate()) {
+  if (portUrlTemplate() && isLoopbackBrowserUrl(url)) {
     return () => openServerLoopbackInSystemBrowser(url, target.environmentId, worktreeId)
   }
   // A paired server's localhost reaches the system browser only through a forward of its port.
