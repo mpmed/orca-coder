@@ -67,6 +67,9 @@ Then replace `.../out/renderer` with its contents. The Coder template
 (`mpmed/coder-orca-template`) does this on every workspace start and re-applies it after
 Orca package upgrades.
 
+A complete deployment/architecture/troubleshooting guide lives in the Coder
+template repository: [`PORT-FORWARDING.md`](https://github.com/mpmed/coder-orca-template/blob/master/PORT-FORWARDING.md).
+
 ## Updating
 
 Rebase onto a new upstream release, rebuild, and publish a new release asset. The patch
