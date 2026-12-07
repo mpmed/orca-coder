@@ -17,6 +17,8 @@ import {
   updatePortForward,
   type PortForwardOwner
 } from './port-forward-owner'
+import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
+import { portUrlFromTemplate, portUrlTemplate } from '@/lib/workspace-ports/port-url-template'
 
 // Remap privileged ports to avoid EACCES when binding locally without root.
 function safeLocalPort(remotePort: number): number {
@@ -183,6 +185,15 @@ function PortForwardForm({
             'Local port must be 1\u201365535'
           )
         )
+        return
+      }
+
+      // A browser client has no local listener. When the deployment exposes ports as
+      // URLs (a gateway such as Coder), open that URL instead of creating a forward.
+      const urlTemplate = portUrlTemplate()
+      if (owner.kind === 'runtime' && urlTemplate) {
+        await openSystemHttpLink(portUrlFromTemplate(urlTemplate, rPort))
+        onClose()
         return
       }
 
