@@ -1,5 +1,6 @@
 import type { TerminalModes } from '../protocol/terminal-modes'
 import { RESET_GRAPHIC_RENDITION } from '../../../shared/terminal/protocol/input-modes/terminal-mode-reset-profiles'
+import { FOCUS_REPORTING_ENABLE_SEQUENCE } from '../../../shared/terminal/protocol/input-modes/terminal-focus-reports'
 
 // Restore kitty flags separately after screen switches, which swap their state.
 export function buildRehydrateSequences(modes: TerminalModes): string {
@@ -10,6 +11,10 @@ export function buildRehydrateSequences(modes: TerminalModes): string {
   }
   if (modes.bracketedPaste) {
     seqs.push('\x1b[?2004h')
+  }
+  // Why: xterm only reports focus while its local mirror is armed; without this a live ?1004 program starts deaf to ESC[I after every replay.
+  if (modes.sendFocusMode) {
+    seqs.push(FOCUS_REPORTING_ENABLE_SEQUENCE)
   }
   if (modes.applicationCursor) {
     seqs.push('\x1b[?1h')

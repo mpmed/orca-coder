@@ -6,6 +6,8 @@ export type TerminalModes = {
   sgrMousePixelsMode?: boolean
   applicationCursor: boolean
   alternateScreen: boolean
+  /** DECSET 1004: the program expects ESC[I/ESC[O focus reports for as long as it stays armed. */
+  sendFocusMode?: boolean
   /** Kitty flags are restored separately after snapshot screen switches. */
   kittyKeyboardFlags?: number
   /** XTMODKEYS level; absent until first set, including an explicit disable. */

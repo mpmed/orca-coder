@@ -6,8 +6,10 @@ import {
   POST_REPLAY_MODE_RESET,
   POST_REPLAY_REATTACH_RESET,
   POST_REPLAY_REATTACH_RESET_KEEP_MOUSE,
-  buildKittyKeyboardRestore
+  buildKittyKeyboardRestore,
+  preserveLiveFocusReporting
 } from '../../../../../../shared/terminal/protocol/input-modes/terminal-mode-reset-profiles'
+import { replayPayloadArmsFocusReporting } from '../../../../../../shared/terminal/protocol/input-modes/terminal-focus-reports'
 import { buildFreshShellViewportSequence } from '../../../../../../shared/terminal/viewport/terminal-fresh-shell-viewport'
 import { flushTerminalOutput } from '@/lib/pane-manager/terminal-output/pane-terminal-output-scheduler'
 import {
@@ -155,22 +157,27 @@ export function bindFreshSpawnFollowReset(session: ConnectPanePtySession): void 
     terminalOwner?: 'shell',
     imageTitle?: string
   ): string => {
-    // Cold restore replaces the dead process despite persisted agent titles/status; clear stale mouse/focus/paste modes before the fresh shell (#12101).
-    if (ownerProcessEnded) {
-      return POST_REPLAY_MODE_RESET
-    }
-    if (terminalOwner === 'shell') {
+    const chooseReset = (): string => {
+      // Cold restore replaces the dead process despite persisted agent titles/status; clear stale mouse/focus/paste modes before the fresh shell (#12101).
+      if (ownerProcessEnded) {
+        return POST_REPLAY_MODE_RESET
+      }
+      if (terminalOwner === 'shell') {
+        return (isAlternateScreen ?? session.kittyKeyboardModes.isAlternateScreen)
+          ? POST_REPLAY_DEAD_TUI_RESET
+          : POST_REPLAY_REATTACH_RESET
+      }
+      if (session.shouldPreserveAgentReattachModes(imageTitle)) {
+        return buildPostReplayLiveAgentReattachReset(payload)
+      }
+      // Alt-screen panes can be live unrecognized TUIs; preserve mouse modes the replay restored (#8291).
       return (isAlternateScreen ?? session.kittyKeyboardModes.isAlternateScreen)
-        ? POST_REPLAY_DEAD_TUI_RESET
+        ? POST_REPLAY_REATTACH_RESET_KEEP_MOUSE
         : POST_REPLAY_REATTACH_RESET
     }
-    if (session.shouldPreserveAgentReattachModes(imageTitle)) {
-      return buildPostReplayLiveAgentReattachReset(payload)
-    }
-    // Alt-screen panes can be live unrecognized TUIs; preserve mouse modes the replay restored (#8291).
-    return (isAlternateScreen ?? session.kittyKeyboardModes.isAlternateScreen)
-      ? POST_REPLAY_REATTACH_RESET_KEEP_MOUSE
-      : POST_REPLAY_REATTACH_RESET
+    // A live program that ends its replay image with ?1004 armed owns focus reports; do not disarm it.
+    const preserveFocusReporting = !ownerProcessEnded && terminalOwner !== 'shell' && replayPayloadArmsFocusReporting(payload)
+    return preserveLiveFocusReporting(chooseReset(), preserveFocusReporting)
   }
 
   session.consumeRestoredViewportBlankingMarker = (): boolean => {
