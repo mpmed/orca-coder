@@ -13,6 +13,16 @@ export function buildKittyKeyboardRestore(provenFlags: number | undefined): stri
   return provenFlags === undefined ? '\x1b[<99u' : `\x1b[<99u\x1b[=${provenFlags}u`
 }
 
+/**
+ * A live program that re-armed focus reporting owns ?1004: stripping the epilogue's disarm keeps
+ * its focus/cursor state reachable after reattach. Cold, dead-TUI and shell resets stay grounded.
+ */
+export function preserveLiveFocusReporting(profile: string, preserve: boolean): string {
+  return preserve && profile.includes(RESET_FOCUS_REPORTING)
+    ? profile.split(RESET_FOCUS_REPORTING).join('')
+    : profile
+}
+
 // Why: abandoned byte-gap replay drains live chunks, so a dropped intensity reset must not style them (STA-4042).
 export const RESET_GRAPHIC_RENDITION = '\x1b[0m'
 // Last so a dead process cannot leave stale attributes in the DECSC register.

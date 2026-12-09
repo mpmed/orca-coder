@@ -212,6 +212,7 @@ export function readTerminalModes(terminal: Terminal): TerminalModes {
     sgrMousePixelsMode: mouseEncoding === 'sgr-pixels',
     applicationCursor: buffer.type === 'normal' ? terminal.modes.applicationCursorKeysMode : false,
     alternateScreen: buffer.type === 'alternate',
+    sendFocusMode: terminal.modes.sendFocusMode === true,
     kittyKeyboardFlags: readKittyKeyboardFlags(terminal),
     ...(modifyOtherKeys?.armed ? { modifyOtherKeys: modifyOtherKeys.level } : {})
   }

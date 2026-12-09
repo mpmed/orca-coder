@@ -71,3 +71,29 @@ Orca package upgrades.
 
 Rebase onto a new upstream release, rebuild, and publish a new release asset. The patch
 touches four files and does not depend on internals beyond the two functions above.
+
+# Coder patch: keep terminal focus reporting alive across snapshot replay
+
+Second fork patch. **A live `?1004` program must not lose focus reporting when Orca replays a
+snapshot or reattaches.**
+
+## Why
+
+Some TUI clients (Freebuff) gate their whole composer on the terminal's focus-reporting state:
+typing is ignored until an `ESC[I` arrives after an `ESC[O`. Orca re-derived snapshots without the
+focus mode and then wrote the post-replay reset epilogue (`\x1b[?1004l`) anyway, so after any blur the
+client could never be refocused — through clicks, reload, or Reset Terminal.
+
+## What changed
+
+| File                                                                       | Change                                                                                                    |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `src/main/daemon/protocol/terminal-modes.ts`                               | Track `sendFocusMode` so snapshots know whether a program armed DECSET 1004.                          |
+| `src/main/daemon/emulation/headless-emulator-modes.ts`                     | Read it from the headless emulator into the snapshot mode record.                                         |
+| `src/main/daemon/emulation/terminal-mode-rehydrate-sequences.ts`            | Emit `\x1b[?1004h` in rehydrated input modes when the program armed focus reporting.                     |
+| `src/shared/terminal/protocol/input-modes/terminal-focus-reports.ts`       | Name the enable sequence and judge a replay payload by its last toggle.                                 |
+| `src/shared/terminal/protocol/input-modes/terminal-mode-reset-profiles.ts` | `preserveLiveFocusReporting`: strip the epilogue disarm for live panes only.                            |
+| `src/renderer/.../pty-connection/output/fresh-spawn-follow-reset.ts`        | Preserve `?1004` when the replayed program stayed live.                                                    |
+| `src/renderer/.../pty-connection/output-restore/hidden-output-restore-snapshot.ts` | Preserve `?1004` on hidden restores, and re-send the focus-in report after a parsed restore.         |
+
+Cold restores, dead-TUI resets and shell resets still disarm focus reporting.

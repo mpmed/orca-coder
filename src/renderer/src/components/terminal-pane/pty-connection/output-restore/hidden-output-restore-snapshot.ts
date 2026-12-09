@@ -8,8 +8,17 @@ import {
   POST_REPLAY_DEAD_TUI_RESET,
   POST_REPLAY_REATTACH_RESET,
   RESET_AFTER_BYTE_GAP,
-  buildKittyKeyboardRestore
+  buildKittyKeyboardRestore,
+  preserveLiveFocusReporting
 } from '../../../../../../shared/terminal/protocol/input-modes/terminal-mode-reset-profiles'
+import {
+  TERMINAL_FOCUS_IN_SEQUENCE,
+  replayPayloadArmsFocusReporting
+} from '../../../../../../shared/terminal/protocol/input-modes/terminal-focus-reports'
+import {
+  terminalHasFocusReportingEnabled,
+  terminalOwnsDomFocus
+} from '../reattach/cursor-agent-reattach-screen'
 import { discardTerminalOutput } from '@/lib/pane-manager/terminal-output/pane-terminal-output-queue-registry'
 import { writeTerminalOutput } from '@/lib/pane-manager/terminal-output/pane-terminal-output-scheduler'
 import { recordTerminalOutput } from '@/lib/pane-manager/terminal-scroll/pane-scroll'
@@ -179,7 +188,12 @@ export function bindHiddenOutputRestoreSnapshot(session: ConnectPanePtySession):
               : hasLiveAgent
                 ? POST_REPLAY_LIVE_AGENT_SNAPSHOT_RESET
                 : POST_REPLAY_LIVE_SNAPSHOT_RESET
-          session.writeReplayEpilogue(postReplayReset)
+          session.writeReplayEpilogue(
+            preserveLiveFocusReporting(
+              postReplayReset,
+              snapshot.terminalOwner !== 'shell' && replayPayloadArmsFocusReporting(snapshot.data)
+            )
+          )
           if (snapshot.pendingEscapeTailAnsi) {
             // Why last: snapshot taken mid-escape; re-arm as the FINAL replay write (any later ESC aborts it) so the live tail completes it, not render literally (Bug E / #7329).
             session.writeReplayData(snapshot.pendingEscapeTailAnsi)
@@ -196,6 +210,13 @@ export function bindHiddenOutputRestoreSnapshot(session: ConnectPanePtySession):
           }
           recordTerminalOutput(session.pane.terminal)
           await waitForTerminalReplayWritesParsed(session.pane.terminal)
+          // Replay drops xterm's own focus report; a live pane that kept ?1004 armed needs one to unpark its cursor after the restore.
+          if (
+            terminalOwnsDomFocus(session.pane.terminal) &&
+            terminalHasFocusReportingEnabled(session.pane.terminal)
+          ) {
+            session.transport.sendInput(TERMINAL_FOCUS_IN_SEQUENCE, 'query-reply')
+          }
           if (session.deps.isVisibleRef.current) {
             presentPaneViewport(session.pane)
             recordTerminalFreezeBreadcrumb('stale-pixel-restore-present', {
